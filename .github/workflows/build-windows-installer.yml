@@ -21,14 +21,14 @@ jobs:
       - name: Restore authorised NDI SDK archive
         shell: pwsh
         env:
-          NDI_SDK_ZIP_BASE64: \${{ secrets.NDI_SDK_ZIP_BASE64 }}
+          NDI_SDK_DOWNLOAD_URL: ${{ secrets.NDI_SDK_DOWNLOAD_URL }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:NDI_SDK_ZIP_BASE64)) {
-            throw "Missing repository secret NDI_SDK_ZIP_BASE64. Add the authorised NDI 6 SDK ZIP as a base64 GitHub Actions secret."
+          if ([string]::IsNullOrWhiteSpace($env:NDI_SDK_DOWNLOAD_URL)) {
+            throw "Missing repository secret NDI_SDK_DOWNLOAD_URL. Add a private, authorised direct-download URL for the NDI 6 SDK ZIP in GitHub Actions secrets."
           }
-          $bytes = [Convert]::FromBase64String($env:NDI_SDK_ZIP_BASE64)
           $zip = Join-Path $env:RUNNER_TEMP "NDI 6 SDK.zip"
-          [IO.File]::WriteAllBytes($zip, $bytes)
+          Invoke-WebRequest -Uri $env:NDI_SDK_DOWNLOAD_URL -OutFile $zip
+          if ((Get-Item $zip).Length -lt 1000000) { throw "Downloaded SDK archive is unexpectedly small; check the download URL." }
           Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:RUNNER_TEMP "ndi-sdk") -Force
           $sdk = Get-ChildItem (Join-Path $env:RUNNER_TEMP "ndi-sdk") -Directory -Recurse |
             Where-Object { (Test-Path (Join-Path $_.FullName "Include\Processing.NDI.Lib.h")) -and (Test-Path (Join-Path $_.FullName "Lib\x64\Processing.NDI.Lib.x64.lib")) } |
