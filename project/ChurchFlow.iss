@@ -30,7 +30,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 [Files]
 Source: "ChurchFlowBridge.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "*.dll"; DestDir: "{app}"; Flags: ignoreversion
-Source: "*.dat"; DestDir: "{app}"; Flags: ignoreversion
+Source: "*.dat"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "web\*"; DestDir: "{app}\web"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "START-CHURCHFLOW.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "STOP-CHURCHFLOW.bat"; DestDir: "{app}"; Flags: ignoreversion
