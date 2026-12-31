@@ -1,0 +1,7 @@
+NDI ATTRIBUTION
+NDI® is a registered trademark of Vizrt NDI AB.
+Official website and developer information: https://ndi.video/
+
+This project is an independent ChurchFlow application and is not endorsed by or affiliated with Vizrt NDI AB.
+
+NDI SDK and runtime components remain subject to the exact NDI SDK licence supplied with the SDK version used to build this project. The build script copies runtime binaries from the SDK's BIN directory only; verify that those files are distributable under the SDK licence and include all required licence notices before delivering the built folder to another computer.
