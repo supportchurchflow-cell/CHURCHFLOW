@@ -20,18 +20,17 @@ jobs:
 
       - name: Restore authorised NDI SDK archive
         shell: pwsh
-        env:
-          NDI_SDK_DOWNLOAD_URL: ${{ secrets.NDI_SDK_DOWNLOAD_URL }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:NDI_SDK_DOWNLOAD_URL)) {
-            throw "Missing repository secret NDI_SDK_DOWNLOAD_URL. Add a private, authorised direct-download URL for the NDI 6 SDK ZIP in GitHub Actions secrets."
-          }
+          # Stable public Dropbox shared link for the SDK archive. Force direct download.
+          $sdkUrl = "https://www.dropbox.com/scl/fi/dmdrd1cers2z5r8fdlsxm/NDI-6-SDK.zip?rlkey=5u95oky8fkpadnn91lpunkvmn&dl=1"
           $zip = Join-Path $env:RUNNER_TEMP "NDI 6 SDK.zip"
-          Invoke-WebRequest -Uri $env:NDI_SDK_DOWNLOAD_URL -OutFile $zip
-          if ((Get-Item $zip).Length -lt 1000000) { throw "Downloaded SDK archive is unexpectedly small; check the download URL." }
+          Invoke-WebRequest -Uri $sdkUrl -OutFile $zip -MaximumRedirection 10
+          if (-not (Test-Path -LiteralPath $zip) -or (Get-Item $zip).Length -lt 1000000) {
+            throw "NDI SDK download did not return the expected ZIP archive. Verify the Dropbox shared link and its download permission."
+          }
           Expand-Archive -LiteralPath $zip -DestinationPath (Join-Path $env:RUNNER_TEMP "ndi-sdk") -Force
           $sdk = Get-ChildItem (Join-Path $env:RUNNER_TEMP "ndi-sdk") -Directory -Recurse |
-            Where-Object { (Test-Path (Join-Path $_.FullName "Include\Processing.NDI.Lib.h")) -and (Test-Path (Join-Path $_.FullName "Lib\x64\Processing.NDI.Lib.x64.lib")) } |
+            Where-Object { (Test-Path (Join-Path $_.FullName "Include\\Processing.NDI.Lib.h")) -and (Test-Path (Join-Path $_.FullName "Lib\\x64\\Processing.NDI.Lib.x64.lib")) } |
             Select-Object -First 1
           if (-not $sdk) { throw "NDI SDK header/import library not found in supplied archive." }
           "NDI_SDK_PATH=$($sdk.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
