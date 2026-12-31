@@ -16,6 +16,7 @@
 #include <cctype>
 #include <memory>
 #include <mutex>
+#include <thread>
 #include <atomic>
 #include "Processing.NDI.Lib.h"
 #pragma comment(lib, "ws2_32.lib")
@@ -47,7 +48,8 @@ static void stopNdi(){
     if(g_sender){ NDIlib_send_destroy(g_sender); g_sender=nullptr; NDIlib_destroy(); }
 }
 static bool sendImage(const char* bytes, size_t length, std::string& err){
-    std::lock_guard<std::mutex> lock(g_sendMutex);
+    std::unique_lock<std::mutex> lock(g_sendMutex, std::try_to_lock);
+    if(!lock.owns_lock()){err="Frame skipped: sender is busy";return false;}
     if(!g_sender){err="NDI sender is not started";return false;}
     HGLOBAL mem=GlobalAlloc(GMEM_MOVEABLE,length); if(!mem){err="Out of memory";return false;}
     void* ptr=GlobalLock(mem); memcpy(ptr,bytes,length); GlobalUnlock(mem);
@@ -85,6 +87,6 @@ int main(){
     sockaddr_in addr{};addr.sin_family=AF_INET;addr.sin_port=htons(47831);addr.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
     if(bind(server,(sockaddr*)&addr,sizeof(addr))==SOCKET_ERROR){std::cerr<<"Port 47831 unavailable\n";return 3;} listen(server,8);
     std::cout<<"ChurchFlow local bridge: http://127.0.0.1:47831/\n";
-    while(g_running){SOCKET c=accept(server,nullptr,nullptr);if(c==INVALID_SOCKET)break;handle(c);}
+    while(g_running){SOCKET c=accept(server,nullptr,nullptr);if(c==INVALID_SOCKET)break;std::thread([c](){handle(c);}).detach();}
     stopNdi();closesocket(server);WSACleanup();GdiplusShutdown(g_gdiplusToken);return 0;
 }
