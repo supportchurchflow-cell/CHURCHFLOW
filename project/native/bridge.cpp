@@ -46,13 +46,13 @@ static void stopNdi(){
     std::lock_guard<std::mutex> lock(g_sendMutex);
     if(g_sender){ NDIlib_send_destroy(g_sender); g_sender=nullptr; NDIlib_destroy(); }
 }
-static bool sendJpeg(const char* bytes, size_t length, std::string& err){
+static bool sendImage(const char* bytes, size_t length, std::string& err){
     std::lock_guard<std::mutex> lock(g_sendMutex);
     if(!g_sender){err="NDI sender is not started";return false;}
     HGLOBAL mem=GlobalAlloc(GMEM_MOVEABLE,length); if(!mem){err="Out of memory";return false;}
     void* ptr=GlobalLock(mem); memcpy(ptr,bytes,length); GlobalUnlock(mem);
     IStream* stream=nullptr; if(CreateStreamOnHGlobal(mem,TRUE,&stream)!=S_OK){GlobalFree(mem);err="Could not create image stream";return false;}
-    Bitmap bmp(stream); if(bmp.GetLastStatus()!=Ok){stream->Release();err="Invalid JPEG frame";return false;}
+    Bitmap bmp(stream); if(bmp.GetLastStatus()!=Ok){stream->Release();err="Invalid PNG frame";return false;}
     UINT w=bmp.GetWidth(), h=bmp.GetHeight(); if(!w||!h||w>3840||h>2160){stream->Release();err="Unsupported frame dimensions";return false;}
     Rect r(0,0,(INT)w,(INT)h); BitmapData bd{}; if(bmp.LockBits(&r,ImageLockModeRead,PixelFormat32bppARGB,&bd)!=Ok){stream->Release();err="Could not decode frame";return false;}
     std::vector<unsigned char> pixels((size_t)w*h*4);
@@ -73,7 +73,7 @@ static void handle(SOCKET s){
     else if(method=="GET"&&path=="/health"){bool active=false;{std::lock_guard<std::mutex>l(g_sendMutex);active=g_sender!=nullptr;}reply(s,200,"OK",std::string("{\"ok\":true,\"ndi\":")+(active?"true":"false")+",\"active\":"+(active?"true":"false")+"}");}
     else if(method=="POST"&&path=="/start"){std::string msg;bool ok=startNdi("CHURCHFLOW COUNTDOWN",msg);reply(s,ok?200:500,ok?"OK":"Internal Server Error",std::string("{\"ok\":")+(ok?"true":"false")+",\"message\":\""+msg+"\"}");}
     else if(method=="POST"&&path=="/stop"){stopNdi();reply(s,200,"OK","{\"ok\":true,\"message\":\"NDI sender stopped\"}");}
-    else if(method=="POST"&&path=="/frame"){std::string err;bool ok=sendJpeg(body.data(),body.size(),err);reply(s,ok?200:409,ok?"OK":"Conflict",std::string("{\"ok\":")+(ok?"true":"false")+",\"message\":\""+(ok?"frame sent":err)+"\"}");}
+    else if(method=="POST"&&path=="/frame"){std::string err;bool ok=sendImage(body.data(),body.size(),err);reply(s,ok?200:409,ok?"OK":"Conflict",std::string("{\"ok\":")+(ok?"true":"false")+",\"message\":\""+(ok?"frame sent":err)+"\"}");}
     else if(method=="GET"&&(path=="/"||path=="/index.html")){reply(s,200,"OK",readIndex(),"text/html; charset=utf-8");}
     else reply(s,404,"Not Found","{\"ok\":false,\"message\":\"not found\"}");
     closesocket(s);
