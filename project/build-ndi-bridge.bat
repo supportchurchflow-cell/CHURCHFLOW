@@ -23,7 +23,6 @@ set "NDI_RUNTIME_DLL="
 for /r "%NDI_SDK%" %%F in (Processing.NDI.Lib.x64.dll) do if not defined NDI_RUNTIME_DLL (
   set "NDI_RUNTIME_DLL=%%~fF"
   set "NDI_RUNTIME_DIR=%%~dpF"
-  set "NDI_RUNTIME_DLL=%%~fF"
 )
 if not defined NDI_RUNTIME_DLL (
   echo ERROR: Processing.NDI.Lib.x64.dll not found anywhere inside the supplied NDI SDK.
@@ -32,14 +31,14 @@ if not defined NDI_RUNTIME_DLL (
 )
 echo Found NDI runtime DLL: "%NDI_RUNTIME_DLL%"
 if not exist "%~dp0" mkdir "%~dp0"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $src=$env:NDI_RUNTIME_DLL; $dst=Join-Path '%~dp0' 'Processing.NDI.Lib.x64.dll'; if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { throw ('Source DLL missing: ' + $src) }; Copy-Item -LiteralPath $src -Destination $dst -Force; if (-not (Test-Path -LiteralPath $dst -PathType Leaf)) { throw ('Destination DLL missing after copy: ' + $dst) }; Get-ChildItem -LiteralPath $env:NDI_RUNTIME_DIR -File | Where-Object { $_.Extension -in '.dll','.dat' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination '%~dp0' -Force }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $src='%NDI_RUNTIME_DLL%'; $runtimeDir='%NDI_RUNTIME_DIR%'; $dst=Join-Path '%~dp0' 'Processing.NDI.Lib.x64.dll'; if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { throw ('Source DLL missing: ' + $src) }; Copy-Item -LiteralPath $src -Destination $dst -Force; Get-ChildItem -LiteralPath $runtimeDir -File | Where-Object { $_.Extension -in '.dll','.dat' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination '%~dp0' -Force }; if (-not (Test-Path -LiteralPath $dst -PathType Leaf)) { throw ('Destination DLL missing after copy: ' + $dst) }"
 if errorlevel 1 (
   echo ERROR: PowerShell could not copy NDI runtime files. Check source and destination access.
   exit /b 7
 )
 if exist "%NDI_SDK%\NDI SDK License Agreement.pdf" copy /Y "%NDI_SDK%\NDI SDK License Agreement.pdf" "%~dp0" >nul
 if exist "%NDI_SDK%\NDI License Agreement.pdf" copy /Y "%NDI_SDK%\NDI License Agreement.pdf" "%~dp0" >nul
-if not exist "%NDI_DEST%" (
+if not exist "%~dp0Processing.NDI.Lib.x64.dll" (
   echo ERROR: Runtime copy verification failed.
   exit /b 8
 )
