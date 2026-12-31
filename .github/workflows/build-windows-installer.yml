@@ -54,7 +54,7 @@ jobs:
         shell: pwsh
         run: |
           Set-Location project
-          & "$env:ProgramFiles(x86)\Inno Setup 6\ISCC.exe" "ChurchFlow.iss"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "ChurchFlow.iss"
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
 
       - name: Upload installer artifact
