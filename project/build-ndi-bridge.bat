@@ -17,23 +17,11 @@ if not exist "%NDI_LIB%" (
 cl /nologo /std:c++17 /EHsc /O2 /I"%NDI_SDK%\Include" native\bridge.cpp /Fe:ChurchFlowBridge.exe /link /LIBPATH:"%NDI_SDK%\Lib\x64" Processing.NDI.Lib.x64.lib gdiplus.lib ws2_32.lib ole32.lib
 if errorlevel 1 exit /b 5
 
-rem Locate the redistributable runtime DLL recursively; SDK layout varies by release.
-set "NDI_RUNTIME_DIR="
-set "NDI_RUNTIME_DLL="
-for /r "%NDI_SDK%" %%F in (Processing.NDI.Lib.x64.dll) do if not defined NDI_RUNTIME_DLL (
-  set "NDI_RUNTIME_DLL=%%~fF"
-  set "NDI_RUNTIME_DIR=%%~dpF"
-)
-if not defined NDI_RUNTIME_DLL (
-  echo ERROR: Processing.NDI.Lib.x64.dll not found anywhere inside the supplied NDI SDK.
-  echo Check that the SDK archive includes the Windows x64 runtime redistributable.
-  exit /b 6
-)
-echo Found NDI runtime DLL: "%NDI_RUNTIME_DLL%"
-if not exist "%~dp0" mkdir "%~dp0"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $src='%NDI_RUNTIME_DLL%'; $runtimeDir='%NDI_RUNTIME_DIR%'; $dst=Join-Path '%~dp0' 'Processing.NDI.Lib.x64.dll'; if (-not (Test-Path -LiteralPath $src -PathType Leaf)) { throw ('Source DLL missing: ' + $src) }; Copy-Item -LiteralPath $src -Destination $dst -Force; Get-ChildItem -LiteralPath $runtimeDir -File | Where-Object { $_.Extension -in '.dll','.dat' } | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination '%~dp0' -Force }; if (-not (Test-Path -LiteralPath $dst -PathType Leaf)) { throw ('Destination DLL missing after copy: ' + $dst) }"
+rem Locate and copy the redistributable runtime using PowerShell directly.
+rem Do not pass a path discovered by cmd FOR /R: SDK packages may contain nested layouts.
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $sdk='%NDI_SDK%'; $hits=@(Get-ChildItem -LiteralPath $sdk -Filter 'Processing.NDI.Lib.x64.dll' -File -Recurse -ErrorAction Stop); if ($hits.Count -eq 0) { throw ('NDI runtime DLL not found under ' + $sdk) }; $runtime=$hits[0]; Write-Host ('Runtime file found: ' + $runtime.FullName); $dest=Join-Path '%~dp0' 'Processing.NDI.Lib.x64.dll'; Copy-Item -LiteralPath $runtime.FullName -Destination $dest -Force; Get-ChildItem -LiteralPath $runtime.Directory.FullName -File | Where-Object { $_.Extension -in '.dll','.dat' } | ForEach-Object { if ($_.FullName -ne $runtime.FullName) { Copy-Item -LiteralPath $_.FullName -Destination '%~dp0' -Force } }; if (-not (Test-Path -LiteralPath $dest -PathType Leaf)) { throw ('Runtime copy verification failed: ' + $dest) }"
 if errorlevel 1 (
-  echo ERROR: PowerShell could not copy NDI runtime files. Check source and destination access.
+  echo ERROR: Could not locate or copy the NDI runtime DLL from the SDK.
   exit /b 7
 )
 if exist "%NDI_SDK%\NDI SDK License Agreement.pdf" copy /Y "%NDI_SDK%\NDI SDK License Agreement.pdf" "%~dp0" >nul
