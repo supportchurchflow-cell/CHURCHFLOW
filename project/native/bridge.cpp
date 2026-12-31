@@ -54,15 +54,9 @@ static bool sendImage(const char* bytes, size_t length, std::string& err){
     if(!lock.owns_lock()){err="Frame skipped: sender is busy";return false;}
     if(!g_sender){err="NDI sender is not started";return false;}
     if(length!=frameBytes){err="Invalid raw frame size";return false;}
-    // Canvas ImageData is RGBA; NDI's BGRA format requires red/blue channel swap.
-    std::vector<unsigned char> pixels(frameBytes);
-    for(size_t i=0;i<frameBytes;i+=4){
-        pixels[i]=static_cast<unsigned char>(bytes[i+2]);
-        pixels[i+1]=static_cast<unsigned char>(bytes[i+1]);
-        pixels[i+2]=static_cast<unsigned char>(bytes[i]);
-        pixels[i+3]=static_cast<unsigned char>(bytes[i+3]);
-    }
-    NDIlib_video_frame_v2_t f{}; f.xres=(int)w; f.yres=(int)h; f.FourCC=NDIlib_FourCC_type_BGRA; f.frame_rate_N=60; f.frame_rate_D=1; f.picture_aspect_ratio=(float)w/(float)h; f.frame_format_type=NDIlib_frame_format_type_progressive; f.timecode=0; f.p_data=pixels.data(); f.line_stride_in_bytes=(int)w*4;
+    // Pass browser RGBA pixels directly to NDI. Avoid a full-frame channel-swap
+    // allocation and copy on every frame; this is important at 1080p60.
+    NDIlib_video_frame_v2_t f{}; f.xres=(int)w; f.yres=(int)h; f.FourCC=NDIlib_FourCC_type_RGBA; f.frame_rate_N=60; f.frame_rate_D=1; f.picture_aspect_ratio=(float)w/(float)h; f.frame_format_type=NDIlib_frame_format_type_progressive; f.timecode=0; f.p_data=reinterpret_cast<const uint8_t*>(bytes); f.line_stride_in_bytes=(int)w*4;
     NDIlib_send_send_video_v2(g_sender,&f); return true;
 }
 static std::string readIndex(){ std::ifstream f("web/index.html",std::ios::binary); if(!f)return "ChurchFlow web/index.html missing. Start the bridge from its project folder."; std::ostringstream ss;ss<<f.rdbuf();return ss.str(); }
