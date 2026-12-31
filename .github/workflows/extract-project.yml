@@ -1,0 +1,45 @@
+name: Extract ChurchFlow source archive
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "ChurchFlow_NDI_Integration_Project.zip"
+
+permissions:
+  contents: write
+
+jobs:
+  extract:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Extract uploaded project
+        shell: pwsh
+        run: |
+          $archive = Join-Path $PWD "ChurchFlow_NDI_Integration_Project.zip"
+          $destination = Join-Path $PWD "project"
+          if (-not (Test-Path $archive)) { throw "Project archive is missing." }
+          if (Test-Path $destination) { Remove-Item $destination -Recurse -Force }
+          New-Item -ItemType Directory -Path $destination | Out-Null
+          Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP\churchflow -Force
+          $root = Join-Path $env:RUNNER_TEMP "churchflow\ChurchFlow_NDI_Project"
+          if (-not (Test-Path $root)) { throw "Expected project folder was not found in the ZIP." }
+          Copy-Item -Path (Join-Path $root "*") -Destination $destination -Recurse -Force
+          Get-ChildItem $destination -Recurse | Select-Object FullName, Length
+
+      - name: Commit extracted source files
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add project
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "Extract ChurchFlow source project"
+            git push
+          } else {
+            Write-Host "Extracted source is already up to date."
+          }
