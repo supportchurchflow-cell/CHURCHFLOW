@@ -4,7 +4,7 @@
 #define AppExeName "ChurchFlowBridge.exe"
 
 [Setup]
-AppId={{B8D2B2F0-76AA-4F4B-8E91-CHURCHFLOWNDI6}
+AppId={{B8D2B2F0-76AA-4F4B-8E91-6C4A7D2F1A60}
 AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
