@@ -48,19 +48,21 @@ static void stopNdi(){
     if(g_sender){ NDIlib_send_destroy(g_sender); g_sender=nullptr; NDIlib_destroy(); }
 }
 static bool sendImage(const char* bytes, size_t length, std::string& err){
+    constexpr UINT w=1920, h=1080;
+    constexpr size_t frameBytes=(size_t)w*h*4;
     std::unique_lock<std::mutex> lock(g_sendMutex, std::try_to_lock);
     if(!lock.owns_lock()){err="Frame skipped: sender is busy";return false;}
     if(!g_sender){err="NDI sender is not started";return false;}
-    HGLOBAL mem=GlobalAlloc(GMEM_MOVEABLE,length); if(!mem){err="Out of memory";return false;}
-    void* ptr=GlobalLock(mem); memcpy(ptr,bytes,length); GlobalUnlock(mem);
-    IStream* stream=nullptr; if(CreateStreamOnHGlobal(mem,TRUE,&stream)!=S_OK){GlobalFree(mem);err="Could not create image stream";return false;}
-    Bitmap bmp(stream); if(bmp.GetLastStatus()!=Ok){stream->Release();err="Invalid PNG frame";return false;}
-    UINT w=bmp.GetWidth(), h=bmp.GetHeight(); if(!w||!h||w>3840||h>2160){stream->Release();err="Unsupported frame dimensions";return false;}
-    Rect r(0,0,(INT)w,(INT)h); BitmapData bd{}; if(bmp.LockBits(&r,ImageLockModeRead,PixelFormat32bppARGB,&bd)!=Ok){stream->Release();err="Could not decode frame";return false;}
-    std::vector<unsigned char> pixels((size_t)w*h*4);
-    for(UINT y=0;y<h;y++) memcpy(pixels.data()+(size_t)y*w*4,(const unsigned char*)bd.Scan0+(ptrdiff_t)y*bd.Stride,(size_t)w*4);
-    bmp.UnlockBits(&bd); stream->Release();
-    NDIlib_video_frame_v2_t f{}; f.xres=(int)w; f.yres=(int)h; f.FourCC=NDIlib_FourCC_type_BGRA; f.frame_rate_N=15; f.frame_rate_D=1; f.picture_aspect_ratio=(float)w/(float)h; f.frame_format_type=NDIlib_frame_format_type_progressive; f.timecode=0; f.p_data=pixels.data(); f.line_stride_in_bytes=(int)w*4;
+    if(length!=frameBytes){err="Invalid raw frame size";return false;}
+    // Canvas ImageData is RGBA; NDI's BGRA format requires red/blue channel swap.
+    std::vector<unsigned char> pixels(frameBytes);
+    for(size_t i=0;i<frameBytes;i+=4){
+        pixels[i]=static_cast<unsigned char>(bytes[i+2]);
+        pixels[i+1]=static_cast<unsigned char>(bytes[i+1]);
+        pixels[i+2]=static_cast<unsigned char>(bytes[i]);
+        pixels[i+3]=static_cast<unsigned char>(bytes[i+3]);
+    }
+    NDIlib_video_frame_v2_t f{}; f.xres=(int)w; f.yres=(int)h; f.FourCC=NDIlib_FourCC_type_BGRA; f.frame_rate_N=60; f.frame_rate_D=1; f.picture_aspect_ratio=(float)w/(float)h; f.frame_format_type=NDIlib_frame_format_type_progressive; f.timecode=0; f.p_data=pixels.data(); f.line_stride_in_bytes=(int)w*4;
     NDIlib_send_send_video_v2(g_sender,&f); return true;
 }
 static std::string readIndex(){ std::ifstream f("web/index.html",std::ios::binary); if(!f)return "ChurchFlow web/index.html missing. Start the bridge from its project folder."; std::ostringstream ss;ss<<f.rdbuf();return ss.str(); }
